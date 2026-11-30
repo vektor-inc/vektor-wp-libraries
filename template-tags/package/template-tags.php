@@ -62,17 +62,28 @@ if ( ! function_exists( 'vk_get_page_for_posts' ) ) {
   Chack post type info
 /*-------------------------------------------*/
 if ( ! function_exists( 'vk_get_post_type' ) ) {
+	/**
+	 * 現在の画面に対応する投稿タイプの情報を取得する。
+	 *
+	 * 管理画面では、表示中の投稿・URL の投稿タイプ指定・URL の投稿 ID 指定の順に調べ、スラッグだけを返す。
+	 * URL の投稿 ID 指定から調べるのは、現在の利用者がその投稿を閲覧できる場合だけ。
+	 * 公開側では、表示中の投稿・メインクエリなどから調べ、表示名とアーカイブの URL も返す。
+	 *
+	 * @return array {
+	 *     投稿タイプの情報。
+	 *
+	 *     @type string|false $slug 投稿タイプのスラッグ。管理画面で確定できないときは false。
+	 *     @type string       $name 投稿タイプの表示名。公開側で、投稿タイプが登録されているときだけ入る。
+	 *     @type string|false $url  投稿タイプのアーカイブの URL。公開側だけ入る。
+	 * }
+	 */
 	function vk_get_post_type() {
 
 		$postType = array();
 
-		// WP-CLI / cron 等では REQUEST_URI が未設定になり得るため、strpos() に null が渡らないよう既定値を与える。
-		$url = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-
 		// 管理画面の投稿タイプ
-		// ※ phpunitで is_admin()判定が効かない場合のため、URL のパス部分（クエリ文字列は除く）が wp-admin ディレクトリかどうかで判定する
-		$url_path = (string) wp_parse_url( $url, PHP_URL_PATH );
-		if ( is_admin() || preg_match( '#/wp-admin(/|$)#', $url_path ) ) {
+		// 管理画面かどうかは WordPress 標準の is_admin() だけで判定する（URL の文字列からは判定しない）。
+		if ( is_admin() ) {
 			global $post;
 			$postType['slug'] = get_post_type( $post );
 			if ( ! $postType['slug'] ) {
@@ -88,7 +99,9 @@ if ( ! function_exists( 'vk_get_post_type' ) ) {
 					$admin_post_id = wp_unslash( $_GET['post'] );
 					if ( is_int( $admin_post_id ) || ctype_digit( $admin_post_id ) ) {
 						$admin_post = get_post( absint( $admin_post_id ) );
-						if ( ! empty( $admin_post->post_type ) ) {
+						// 閲覧できない投稿の投稿タイプは返さず、投稿タイプが確定しないときと同じ扱いにする。
+						// 投稿タイプの取得は読み取りの処理のため、編集権限ではなく閲覧権限で確かめる。
+						if ( ! empty( $admin_post->post_type ) && current_user_can( 'read_post', $admin_post->ID ) ) {
 							$postType['slug'] = $admin_post->post_type;
 						}
 					}
