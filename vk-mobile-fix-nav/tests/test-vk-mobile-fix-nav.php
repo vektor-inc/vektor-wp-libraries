@@ -47,6 +47,7 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 	public function tear_down() {
 		global $wp_customize;
 		remove_filter( 'map_meta_cap', array( $this, 'deny_unfiltered_html' ), 10 );
+		remove_filter( 'map_meta_cap', array( $this, 'allow_unfiltered_html' ), 10 );
 		// 静的に保持された多次元設定の値がテスト間で残らないようにする.
 		WP_Customize_Setting::reset_aggregated_multidimensionals();
 		delete_option( 'vk_mobil_fix_nav_options' );
@@ -68,6 +69,23 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 	public function deny_unfiltered_html( $caps, $cap ) {
 		if ( 'unfiltered_html' === $cap ) {
 			return array( 'do_not_allow' );
+		}
+		return $caps;
+	}
+
+	/**
+	 * HTML の投稿権限（unfiltered_html）を持つ状態にする map_meta_cap フィルター
+	 *
+	 * 管理者でも、マルチサイトでスーパー管理者でないときや、DISALLOW_UNFILTERED_HTML が定義されているときは、この権限を持てない。
+	 * どの環境でも「権限あり」の条件を作れるように、フィルターで持つ状態にする。exist は、ログイン中のユーザーなら誰でも持つ権限。
+	 *
+	 * @param string[] $caps 必要な権限の配列.
+	 * @param string   $cap  判定する権限名.
+	 * @return string[] unfiltered_html のときは exist に差し替えた配列。それ以外は渡された配列。
+	 */
+	public function allow_unfiltered_html( $caps, $cap ) {
+		if ( 'unfiltered_html' === $cap ) {
+			return array( 'exist' );
 		}
 		return $caps;
 	}
@@ -223,7 +241,10 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 			// 権限の状態を作る.
 			wp_set_current_user( $admin_id );
 			remove_filter( 'map_meta_cap', array( $this, 'deny_unfiltered_html' ), 10 );
-			if ( ! $conditions['unfiltered_html'] ) {
+			remove_filter( 'map_meta_cap', array( $this, 'allow_unfiltered_html' ), 10 );
+			if ( $conditions['unfiltered_html'] ) {
+				add_filter( 'map_meta_cap', array( $this, 'allow_unfiltered_html' ), 10, 2 );
+			} else {
 				add_filter( 'map_meta_cap', array( $this, 'deny_unfiltered_html' ), 10, 2 );
 			}
 
@@ -326,8 +347,11 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 						" onmousedown=\"gtag('event','two');\"",
 					),
 					'not_contains' => array(
-						'onmousedown="">',
 						'ontouchstart',
+					),
+					'counts'       => array(
+						// event_1 が空なので、onmousedown が出るのは event_2 の 1 か所だけ（空の onmousedown="" が出ていれば 2 になる）.
+						'onmousedown=' => 1,
 					),
 				),
 			),
@@ -353,6 +377,11 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 			}
 			foreach ( $case['expected']['not_contains'] as $needle ) {
 				$this->assertStringNotContainsString( $needle, $html, $case['test_condition_name'] . '（含まない）' );
+			}
+			if ( isset( $case['expected']['counts'] ) ) {
+				foreach ( $case['expected']['counts'] as $needle => $count ) {
+					$this->assertSame( $count, substr_count( $html, $needle ), $case['test_condition_name'] . '（' . $needle . ' の出現回数）' );
+				}
 			}
 		}
 	}
