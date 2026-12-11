@@ -303,8 +303,8 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 				),
 				'expected'            => array(
 					'contains'     => array(
-						" onmousedown=\"gtag('event','one');\"",
-						" onmousedown=\"gtag('event','two');\"",
+						" onmousedown=\"gtag(&#039;event&#039;,&#039;one&#039;);\"",
+						" onmousedown=\"gtag(&#039;event&#039;,&#039;two&#039;);\"",
 					),
 					'not_contains' => array(
 						'ontouchstart',
@@ -323,7 +323,7 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 				),
 				'expected'            => array(
 					'contains'     => array(
-						" ontouchstart=\"gtag('event','one');\"",
+						" ontouchstart=\"gtag(&#039;event&#039;,&#039;one&#039;);\"",
 					),
 					'not_contains' => array(
 						'onmousedown',
@@ -344,7 +344,7 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 				),
 				'expected'            => array(
 					'contains'     => array(
-						" onmousedown=\"gtag('event','two');\"",
+						" onmousedown=\"gtag(&#039;event&#039;,&#039;two&#039;);\"",
 					),
 					'not_contains' => array(
 						'ontouchstart',
@@ -352,6 +352,54 @@ class VkMobileFixNavTest extends WP_UnitTestCase {
 					'counts'       => array(
 						// event_1 が空なので、onmousedown が出るのは event_2 の 1 か所だけ（空の onmousedown="" が出ていれば 2 になる）.
 						'onmousedown=' => 1,
+					),
+				),
+			),
+			array(
+				'test_condition_name' => 'PC のイベント属性で引用符と山括弧がエスケープされる',
+				'conditions'          => array(
+					'user_agent' => '',
+					'options'    => array(
+						'hidden'      => false,
+						'link_text_1' => 'HOME',
+						'event_1'     => 'x" onclick="alert(1)',
+						'link_text_2' => 'MAP',
+						'event_2'     => 'a<b>&c',
+					),
+				),
+				'expected'            => array(
+					'contains'     => array(
+						' onmousedown="x&quot; onclick=&quot;alert(1)"',
+						' onmousedown="a&lt;b&gt;&amp;c"',
+					),
+					'not_contains' => array(
+						'x" onclick="alert(1)',
+						'a<b>&c',
+						'ontouchstart',
+					),
+				),
+			),
+			array(
+				'test_condition_name' => 'モバイル のイベント属性で引用符と山括弧がエスケープされる',
+				'conditions'          => array(
+					'user_agent' => 'Mobile',
+					'options'    => array(
+						'hidden'      => false,
+						'link_text_1' => 'HOME',
+						'event_1'     => 'x" onclick="alert(1)',
+						'link_text_2' => 'MAP',
+						'event_2'     => 'a<b>&c',
+					),
+				),
+				'expected'            => array(
+					'contains'     => array(
+						' ontouchstart="x&quot; onclick=&quot;alert(1)"',
+						' ontouchstart="a&lt;b&gt;&amp;c"',
+					),
+					'not_contains' => array(
+						'x" onclick="alert(1)',
+						'a<b>&c',
+						'onmousedown',
 					),
 				),
 			),
