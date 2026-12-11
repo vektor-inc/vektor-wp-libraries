@@ -1058,7 +1058,7 @@ JS;
 									} else {
 										$event = ' onmousedown="';
 									}
-									$event .= $options[ 'event_' . $i ] . '"';
+									$event .= esc_attr( $options[ 'event_' . $i ] ) . '"';
 								} // if ( ! empty( $options['event_'.$i] ) && $options['event_'.$i] ){
 
 								$icon_html = '';
